@@ -72,8 +72,13 @@ public class TestScreen extends ScreenAdapter {
 
     @Override
     public void dispose() {
+        for (int i = 0; i < colliders.size(); i++) {
+            Entity entity = colliders.get(i);
+            if (entity != null) {
+                entity.dispose();
+            }
+        }
         batch.dispose();
         shapeRenderer.dispose();
-        player.dispose();
     }
 }
