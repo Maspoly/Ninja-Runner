@@ -16,7 +16,11 @@ public final class ScoreRecord {
     }
 
     String toFileLine() {
-        return sanitize(playerName) + ": " + score;
+        return sanitize(playerName) + "|"
+                + score + "|"
+                + distance + "|"
+                + enemiesDefeated + "|"
+                + coinsCollected;
     }
 
     private static String sanitize(String value) {

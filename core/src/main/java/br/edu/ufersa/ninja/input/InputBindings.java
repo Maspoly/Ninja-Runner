@@ -53,6 +53,10 @@ public final class InputBindings {
     public static final int KEY_PAUSE = Input.Keys.P;
     public static final int BUTTON_PAUSE_FALLBACK = 7;
 
+    // Optional Top 7 registration: R; right shoulder (R1/RB) on the controller.
+    public static final int KEY_REGISTER_SCORE = Input.Keys.R;
+    public static final int BUTTON_REGISTER_SCORE_FALLBACK = 5;
+
     // Record-name entry: Backspace; save with Enter, cancel with Escape/B.
     public static final int KEY_NAME_BACKSPACE = Input.Keys.BACKSPACE;
 
@@ -71,5 +75,8 @@ public final class InputBindings {
     public static final int PAUSE = 11;
     public static final int NAME_BACKSPACE = 12;
     public static final int RECORD_SAVE = 13;
-    public static final int ACTION_COUNT = 14;
+    public static final int REGISTER_SCORE = 14;
+    // Controller-only Start action for Game Over confirmation and name registration.
+    public static final int CONTROLLER_START = 15;
+    public static final int ACTION_COUNT = 16;
 }

@@ -14,6 +14,7 @@ import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.Interpolation;
 import com.badlogic.gdx.utils.ScreenUtils;
+import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.utils.viewport.FitViewport;
 import com.badlogic.gdx.utils.viewport.Viewport;
 import com.badlogic.gdx.math.MathUtils;
@@ -91,17 +92,18 @@ public class GameScreen extends ScreenAdapter {
     private float deathDelayTimer;
     private boolean deathSummaryConfirmed;
     private boolean deathConfirmArmed;
-    private boolean recordPromptInputArmed;
     private boolean isTransitioningToMenu;
-    private boolean scoreSubmissionComplete;
-    private boolean newRecord;
-    private boolean newScoreRecord;
-    private boolean newCoinRecord;
+    private boolean registerNameOpen;
+    private boolean registerInputArmed;
+    private boolean recordSaved;
+    private int topSevenScoreRank;
+    private int topSevenCoinsRank;
     private int enemyScoreFeedback;
     private float enemyScoreFeedbackTimer;
     private float distanceMilestoneFlashTimer;
     private int nextDistanceMilestone = 1;
     private final StringBuilder recordName = new StringBuilder();
+    private final Vector2 inputCoordinates = new Vector2();
     private InputAdapter recordNameInput;
 
     public GameScreen(Game game) {
@@ -128,33 +130,42 @@ public class GameScreen extends ScreenAdapter {
         recordNameInput = new InputAdapter() {
             @Override
             public boolean keyDown(int keycode) {
-                if (isGameOver && !deathSummaryConfirmed && isDeathConfirmationKey(keycode)) {
-                    if (deathConfirmArmed) {
-                        confirmDeathSummary();
+                if (isGameOver && registerNameOpen) {
+                    if (keycode == InputBindings.KEY_NAME_BACKSPACE && registerInputArmed) {
+                        if (recordName.length() > 0) {
+                            recordName.deleteCharAt(recordName.length() - 1);
+                        }
+                    } else if (isRecordSaveKey(keycode) && registerInputArmed) {
+                        saveRegisteredScore();
+                    } else if (keycode == InputBindings.KEY_CANCEL && registerInputArmed) {
+                        cancelNameRegistration();
                     }
                     return true;
                 }
-                if (isGameOver && deathSummaryConfirmed && newRecord
-                        && !scoreSubmissionComplete && recordPromptInputArmed
-                        && isRecordSaveKey(keycode)) {
-                    saveRecordName();
-                    return true;
-                }
-                if (!newRecord || scoreSubmissionComplete) {
-                    return false;
-                }
-                if (keycode == InputBindings.KEY_NAME_BACKSPACE) {
-                    if (recordName.length() > 0) {
-                        recordName.deleteCharAt(recordName.length() - 1);
+                if (isGameOver && !deathSummaryConfirmed) {
+                    if (isRecordSaveKey(keycode)) {
+                        if (deathConfirmArmed) {
+                            if (isTopSevenEligible() && !recordSaved) {
+                                openNameRegistration();
+                            } else {
+                                confirmDeathSummary();
+                            }
+                        }
+                        return true;
                     }
-                    return true;
+                    if (keycode == InputBindings.KEY_CANCEL) {
+                        if (deathConfirmArmed) {
+                            confirmDeathSummary();
+                        }
+                        return true;
+                    }
                 }
                 return false;
             }
 
             @Override
             public boolean keyTyped(char character) {
-                if (!newRecord || scoreSubmissionComplete) {
+                if (!registerNameOpen || !registerInputArmed) {
                     return false;
                 }
                 if (Character.isLetterOrDigit(character) || character == ' ') {
@@ -170,14 +181,21 @@ public class GameScreen extends ScreenAdapter {
             @Override
             public boolean touchDown(int screenX, int screenY, int pointer, int button) {
                 if (isGameOver && button == Input.Buttons.LEFT) {
+                    if (registerNameOpen) {
+                        viewport.unproject(inputCoordinates.set(screenX, screenY));
+                        if (registerInputArmed && isInsideRegisterButton(inputCoordinates.x,
+                                inputCoordinates.y, true)) {
+                            saveRegisteredScore();
+                        } else if (registerInputArmed && isInsideRegisterButton(inputCoordinates.x,
+                                inputCoordinates.y, false)) {
+                            cancelNameRegistration();
+                        }
+                        return true;
+                    }
                     if (!deathSummaryConfirmed) {
                         if (deathConfirmArmed) {
                             confirmDeathSummary();
                         }
-                        return true;
-                    }
-                    if (newRecord && !scoreSubmissionComplete && recordPromptInputArmed) {
-                        saveRecordName();
                         return true;
                     }
                 }
@@ -360,33 +378,46 @@ public class GameScreen extends ScreenAdapter {
         if (paused) {
             renderPauseOverlay();
         } else if (isGameOver) {
-            if (!deathSummaryConfirmed) {
+            if (registerNameOpen) {
+                if (!registerInputArmed && deathConfirmationInputsReleased()) {
+                    registerInputArmed = true;
+                }
+                if (registerInputArmed
+                        && (GameInput.consumeJustPressed(InputBindings.RECORD_SAVE)
+                                || GameInput.consumeJustPressed(InputBindings.CONTROLLER_START)
+                                || GameInput.consumeJustPressed(InputBindings.CANCEL))) {
+                    if (GameInput.isDown(InputBindings.CANCEL)) {
+                        cancelNameRegistration();
+                    } else {
+                        saveRegisteredScore();
+                    }
+                }
+                renderRegisterNameModal();
+            } else if (!deathSummaryConfirmed) {
                 deathDelayTimer += Math.max(0f, delta);
                 if (!deathConfirmArmed
                         && deathDelayTimer >= DEATH_CONFIRM_DELAY
                         && deathConfirmationInputsReleased()) {
                     deathConfirmArmed = true;
                 }
-                if (deathConfirmArmed
-                        && consumeDeathConfirmation()) {
+                if (deathConfirmArmed && isTopSevenEligible() && !recordSaved) {
+                    if (consumeDeathRegistration()) {
+                        openNameRegistration();
+                    } else if (consumeDeathExit()) {
+                        confirmDeathSummary();
+                    }
+                } else if (deathConfirmArmed && consumeDeathExit()) {
                     confirmDeathSummary();
                 }
-                renderGameOverSummary();
-            } else if (newRecord && !scoreSubmissionComplete) {
-                if (!recordPromptInputArmed && deathConfirmationInputsReleased()) {
-                    recordPromptInputArmed = true;
+                if (registerNameOpen) {
+                    renderRegisterNameModal();
+                } else {
+                    renderGameOverSummary();
                 }
-                if (recordPromptInputArmed
-                        && (GameInput.consumeJustPressed(InputBindings.RECORD_SAVE)
-                                || GameInput.consumeJustPressed(InputBindings.CANCEL))) {
-                    saveRecordName();
-                }
-                renderRecordNamePrompt();
             } else {
                 deathDelayTimer += Math.max(0f, delta);
                 renderNinjaDeathTransition();
-                if (scoreSubmissionComplete
-                        && isTransitioningToMenu
+                if (isTransitioningToMenu
                         && deathDelayTimer >= DEATH_PAUSE_DURATION + DEATH_TRANSITION_DURATION) {
                     game.setScreen(new MenuScreen(game));
                 }
@@ -406,7 +437,11 @@ public class GameScreen extends ScreenAdapter {
         worldSpeed = 0f;
         finalCoinsCollected = player.getCoinsCollected();
         finalScore = calculateScore();
-        submitFinalScore();
+        topSevenScoreRank = ScoreHistory.getTopSevenPlacement(finalScore, finalCoinsCollected);
+        topSevenCoinsRank = CoinHistory.getTopSevenPlacement(finalCoinsCollected);
+        if (isTopSevenEligible()) {
+            AudioManager.playEffect(AudioManager.Effect.NEW_RECORD);
+        }
         if (Gdx.input != null) {
             Gdx.input.setOnscreenKeyboardVisible(false);
             Gdx.input.setInputProcessor(recordNameInput);
@@ -431,15 +466,7 @@ public class GameScreen extends ScreenAdapter {
         deathSummaryConfirmed = true;
         deathConfirmArmed = false;
         deathDelayTimer = 0f;
-        if (newRecord && !scoreSubmissionComplete) {
-            recordName.setLength(0);
-            recordPromptInputArmed = false;
-            if (Gdx.input != null) {
-                Gdx.input.setOnscreenKeyboardVisible(true);
-            }
-        } else {
-            isTransitioningToMenu = true;
-        }
+        isTransitioningToMenu = true;
     }
 
     private int calculateScore() {
@@ -460,87 +487,101 @@ public class GameScreen extends ScreenAdapter {
         }
     }
 
-    private void submitFinalScore() {
-        int highestScore = ScoreHistory.getHighestScore();
-        int finalDistance = Math.round(distanceTravelled);
-        int finalEnemiesDefeated = enemiesDefeated;
-        newScoreRecord = finalScore > highestScore;
-        newCoinRecord = finalCoinsCollected > 0
-                && finalCoinsCollected > CoinHistory.getHighestCoinCount();
-        newRecord = newScoreRecord || newCoinRecord;
+    private static final int MAX_RECORD_NAME_LENGTH = 20;
+    private static final float REGISTER_PANEL_WIDTH = 232f;
+    private static final float REGISTER_PANEL_HEIGHT = 112f;
+    private static final float REGISTER_BUTTON_WIDTH = 76f;
+    private static final float REGISTER_BUTTON_HEIGHT = 18f;
+    private static final float REGISTER_BUTTON_GAP = 16f;
 
-        if (newRecord) {
-            AudioManager.playEffect(AudioManager.Effect.NEW_RECORD);
-        }
-        if (!newRecord || Gdx.input == null) {
-            saveRecords("Ninja", finalDistance, finalEnemiesDefeated, finalCoinsCollected);
-            scoreSubmissionComplete = true;
+    private void openNameRegistration() {
+        if (!isTopSevenEligible() || recordSaved || registerNameOpen) {
             return;
         }
-
+        registerNameOpen = true;
+        registerInputArmed = false;
+        deathConfirmArmed = false;
         recordName.setLength(0);
+        if (Gdx.input != null) {
+            Gdx.input.setOnscreenKeyboardVisible(true);
+        }
     }
 
-    private static final int MAX_RECORD_NAME_LENGTH = 20;
-
-    private void saveRecordName() {
-        if (scoreSubmissionComplete) {
+    private void cancelNameRegistration() {
+        if (!registerNameOpen) {
             return;
         }
-        AudioManager.playEffect(AudioManager.Effect.UI_CONFIRM);
+        registerNameOpen = false;
+        registerInputArmed = false;
+        deathConfirmArmed = false;
+        deathDelayTimer = 0f;
+        if (Gdx.input != null) {
+            Gdx.input.setOnscreenKeyboardVisible(false);
+        }
+    }
+
+    private void saveRegisteredScore() {
+        if (!registerNameOpen || !registerInputArmed || recordSaved) {
+            return;
+        }
         String name = recordName.toString().trim();
         if (name.isEmpty()) {
             name = "Ninja";
         }
-        saveRecords(name, Math.round(distanceTravelled), enemiesDefeated, finalCoinsCollected);
-        scoreSubmissionComplete = true;
+        ScoreHistory.save(new ScoreRecord(
+                name,
+                finalScore,
+                Math.round(distanceTravelled),
+                enemiesDefeated,
+                finalCoinsCollected));
+        CoinHistory.save(new CoinRecord(name, finalCoinsCollected));
+        AudioManager.playEffect(AudioManager.Effect.UI_CONFIRM);
+        recordSaved = true;
+        registerNameOpen = false;
+        registerInputArmed = false;
+        deathConfirmArmed = false;
         deathDelayTimer = 0f;
-        isTransitioningToMenu = true;
         if (Gdx.input != null) {
             Gdx.input.setOnscreenKeyboardVisible(false);
-            if (Gdx.input.getInputProcessor() == recordNameInput) {
-                Gdx.input.setInputProcessor(null);
-            }
         }
     }
 
-    private void saveRecords(String name, int distance, int defeatedEnemies, int collectedCoins) {
-        if (!newRecord || newScoreRecord) {
-            ScoreHistory.save(new ScoreRecord(
-                    name, finalScore, distance, defeatedEnemies, collectedCoins));
-        }
-        if (!newRecord || newCoinRecord) {
-            CoinHistory.save(new CoinRecord(name, collectedCoins));
-        }
-    }
-
-    private void renderRecordNamePrompt() {
+    private void renderRegisterNameModal() {
         float centerX = viewport.getCamera().position.x;
         float centerY = viewport.getCamera().position.y;
-        float panelWidth = Math.round(viewport.getWorldWidth() * 0.72f);
-        float panelHeight = 88f;
+        float panelWidth = REGISTER_PANEL_WIDTH;
+        float panelHeight = REGISTER_PANEL_HEIGHT;
         float panelX = Math.round(centerX - panelWidth * 0.5f);
         float panelY = Math.round(centerY - panelHeight * 0.5f);
         renderPanel(panelX, panelY, panelWidth, panelHeight);
 
         batch.setProjectionMatrix(viewport.getCamera().combined);
         batch.begin();
-        recordTitleFont.draw(batch,
-                newCoinRecord && !newScoreRecord ? "NOVO RECORDE MOEDAS" : "NOVO RECORDE",
-                panelX + 14f, panelY + panelHeight - 8f);
-        hudFont.draw(batch, "Score: " + finalScore, panelX + 14f, panelY + panelHeight - 23f);
-        hudFont.draw(batch, "Coins: " + finalCoinsCollected,
-                panelX + 14f, panelY + panelHeight - 38f);
+        recordTitleFont.draw(batch, "REGISTER RUN",
+                panelX + 14f, panelY + panelHeight - 10f);
+        hudFont.draw(batch, "SCORE: " + finalScore + "  COINS: " + finalCoinsCollected,
+                panelX + 14f, panelY + panelHeight - 26f);
+        hudFont.draw(batch, getRankSummaryText(), panelX + 14f, panelY + panelHeight - 41f);
+        hudFont.draw(batch, "NAME (MAX 20):", panelX + 14f, panelY + panelHeight - 56f);
         String visibleName = recordName.length() == 0 ? "_" : recordName + "_";
-        hudFont.draw(batch, visibleName, panelX + 14f, panelY + 34f);
-        hudFont.draw(batch, "ENTER PARA SALVAR", panelX + 14f, panelY + 18f);
-        hudFont.draw(batch, "ESC: NINJA", panelX + 14f, panelY + 8f);
+        hudFont.draw(batch, visibleName, panelX + 14f, panelY + panelHeight - 71f);
+        hudFont.draw(batch, "ENTER/A/START SAVE   ESC/B CANCEL", panelX + 14f, panelY + 31f);
+        batch.end();
+
+        float buttonsY = Math.round(panelY + 8f);
+        float saveX = Math.round(centerX - REGISTER_BUTTON_GAP * 0.5f - REGISTER_BUTTON_WIDTH);
+        float cancelX = Math.round(centerX + REGISTER_BUTTON_GAP * 0.5f);
+        renderPanel(saveX, buttonsY, REGISTER_BUTTON_WIDTH, REGISTER_BUTTON_HEIGHT);
+        renderPanel(cancelX, buttonsY, REGISTER_BUTTON_WIDTH, REGISTER_BUTTON_HEIGHT);
+        batch.begin();
+        drawCenteredButtonText("SAVE", saveX, buttonsY);
+        drawCenteredButtonText("CANCEL", cancelX, buttonsY);
         batch.end();
     }
 
     private void renderGameOverSummary() {
         float panelWidth = Math.min(viewport.getWorldWidth() - 32f, 256f);
-        float panelHeight = 80f;
+        float panelHeight = 112f;
         float panelX = Math.round(viewport.getCamera().position.x - panelWidth * 0.5f);
         float panelY = Math.round(viewport.getCamera().position.y - panelHeight * 0.5f);
         renderPanel(panelX, panelY, panelWidth, panelHeight);
@@ -553,11 +594,37 @@ public class GameScreen extends ScreenAdapter {
                 panelX + 12f, panelY + panelHeight - 42f);
         hudFont.draw(batch, "ENEMIES: " + enemiesDefeated,
                 panelX + 12f, panelY + panelHeight - 56f);
-        hudTextLayout.setText(hudFont, "PRESS / CLICK TO CONTINUE");
-        hudFont.draw(batch, "PRESS / CLICK TO CONTINUE",
+        if (isTopSevenEligible()) {
+            hudFont.draw(batch, getRankSummaryText(),
+                    panelX + 12f, panelY + panelHeight - 70f);
+            hudFont.draw(batch,
+                    recordSaved ? "SAVED | ESC/B: EXIT" : "ENTER: REGISTER | ESC/B: EXIT",
+                    panelX + 12f, panelY + 25f);
+        } else {
+            hudFont.draw(batch, "ENTER/ESC/B: CONTINUE", panelX + 12f, panelY + 25f);
+        }
+        hudTextLayout.setText(hudFont, "CLICK TO CONTINUE");
+        hudFont.draw(batch, "CLICK TO CONTINUE",
                 panelX + (panelWidth - hudTextLayout.width) * 0.5f,
-                panelY + 8f);
+                panelY + 10f);
         batch.end();
+    }
+
+    private boolean isTopSevenEligible() {
+        return topSevenScoreRank > 0 || topSevenCoinsRank > 0;
+    }
+
+    private String getRankSummaryText() {
+        if (topSevenScoreRank > 0 && topSevenCoinsRank > 0) {
+            return "SCORE #" + topSevenScoreRank + " | COINS #" + topSevenCoinsRank;
+        }
+        if (topSevenScoreRank > 0) {
+            return "SCORE RANK: #" + topSevenScoreRank;
+        }
+        if (topSevenCoinsRank > 0) {
+            return "COINS RANK: #" + topSevenCoinsRank;
+        }
+        return "";
     }
 
     private void renderPanel(float x, float y, float width, float height) {
@@ -585,24 +652,38 @@ public class GameScreen extends ScreenAdapter {
         shapeRenderer.setColor(Color.WHITE);
     }
 
-    private boolean consumeDeathConfirmation() {
+    private boolean consumeDeathRegistration() {
         return GameInput.consumeJustPressed(InputBindings.CONFIRM)
-                || GameInput.consumeJustPressed(InputBindings.CANCEL)
-                || GameInput.consumeJustPressed(InputBindings.PAUSE);
+                || GameInput.consumeJustPressed(InputBindings.CONTROLLER_START);
     }
 
-    private boolean isDeathConfirmationKey(int keycode) {
-        return keycode == InputBindings.KEY_CONFIRM
-                || keycode == InputBindings.KEY_CONFIRM_ALT
-                || keycode == InputBindings.KEY_CONFIRM_SPACE
-                || keycode == InputBindings.KEY_CANCEL
-                || keycode == InputBindings.KEY_PAUSE;
+    private boolean consumeDeathExit() {
+        return GameInput.consumeJustPressed(InputBindings.CANCEL)
+                || GameInput.consumeJustPressed(InputBindings.CONTROLLER_START)
+                || GameInput.consumeJustPressed(InputBindings.CONFIRM);
     }
 
     private boolean isRecordSaveKey(int keycode) {
         return keycode == InputBindings.KEY_CONFIRM
-                || keycode == InputBindings.KEY_CONFIRM_ALT
-                || keycode == InputBindings.KEY_CANCEL;
+                || keycode == InputBindings.KEY_CONFIRM_ALT;
+    }
+
+    private boolean isInsideRegisterButton(float x, float y, boolean saveButton) {
+        float centerX = viewport.getCamera().position.x;
+        float panelY = Math.round(viewport.getCamera().position.y - REGISTER_PANEL_HEIGHT * 0.5f);
+        float buttonY = Math.round(panelY + 8f);
+        float buttonX = saveButton
+                ? Math.round(centerX - REGISTER_BUTTON_GAP * 0.5f - REGISTER_BUTTON_WIDTH)
+                : Math.round(centerX + REGISTER_BUTTON_GAP * 0.5f);
+        return x >= buttonX && x <= buttonX + REGISTER_BUTTON_WIDTH
+                && y >= buttonY && y <= buttonY + REGISTER_BUTTON_HEIGHT;
+    }
+
+    private void drawCenteredButtonText(String text, float buttonX, float buttonY) {
+        hudTextLayout.setText(hudFont, text);
+        hudFont.draw(batch, text,
+                buttonX + (REGISTER_BUTTON_WIDTH - hudTextLayout.width) * 0.5f,
+                buttonY + (REGISTER_BUTTON_HEIGHT + hudTextLayout.height) * 0.5f);
     }
 
     private void renderNinjaDeathTransition() {

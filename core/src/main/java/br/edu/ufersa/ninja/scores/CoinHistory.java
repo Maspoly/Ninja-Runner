@@ -3,7 +3,10 @@ package br.edu.ufersa.ninja.scores;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.files.FileHandle;
 
+import br.edu.ufersa.ninja.entities.MyList.MyList;
+
 public final class CoinHistory {
+    public static final int TOP_RECORD_COUNT = 7;
     private static final String FILE_PATH = "scores/ninja-runner-coins.txt";
 
     private CoinHistory() {
@@ -37,10 +40,36 @@ public final class CoinHistory {
         return records.length == 0 ? -1 : records[0].coinsCollected;
     }
 
+    public static int getTopSevenPlacement(int coins) {
+        CoinRecord[] sortedRecords = load();
+        MyList<CoinRecord> records = new MyList<>();
+        for (int i = 0; i < sortedRecords.length; i++) {
+            records.add(sortedRecords[i]);
+        }
+
+        int placement = 1;
+        for (int i = 0; i < records.size(); i++) {
+            if (records.get(i).coinsCollected >= coins) {
+                placement++;
+            }
+        }
+        return placement <= TOP_RECORD_COUNT ? placement : 0;
+    }
+
     public static void save(CoinRecord record) {
         FileHandle file = Gdx.files.local(FILE_PATH);
         file.parent().mkdirs();
-        file.writeString(record.toFileLine() + "\n", true, "UTF-8");
+        CoinRecord[] previousRecords = load();
+        CoinRecord[] records = new CoinRecord[previousRecords.length + 1];
+        System.arraycopy(previousRecords, 0, records, 0, previousRecords.length);
+        records[previousRecords.length] = record;
+        sortDescending(records);
+
+        StringBuilder contents = new StringBuilder();
+        for (int i = 0; i < records.length; i++) {
+            contents.append(records[i].toFileLine()).append('\n');
+        }
+        file.writeString(contents.toString(), false, "UTF-8");
     }
 
     private static void sortDescending(CoinRecord[] records) {

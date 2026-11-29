@@ -96,6 +96,10 @@ public final class GameInput {
             case InputBindings.RECORD_SAVE:
                 return keyDown(InputBindings.KEY_CONFIRM)
                         || keyDown(InputBindings.KEY_CONFIRM_ALT);
+            case InputBindings.REGISTER_SCORE:
+                return keyDown(InputBindings.KEY_REGISTER_SCORE);
+            case InputBindings.CONTROLLER_START:
+                return false;
             default:
                 return false;
         }
@@ -175,10 +179,18 @@ public final class GameInput {
                 return isMappedButtonDown(controller,
                         mapping == null ? ControllerMapping.UNDEFINED : mapping.buttonStart,
                         InputBindings.BUTTON_PAUSE_FALLBACK);
+            case InputBindings.CONTROLLER_START:
+                return isMappedButtonDown(controller,
+                        mapping == null ? ControllerMapping.UNDEFINED : mapping.buttonStart,
+                        InputBindings.BUTTON_PAUSE_FALLBACK);
             case InputBindings.RECORD_SAVE:
                 return isMappedButtonDown(controller,
                         mapping == null ? ControllerMapping.UNDEFINED : mapping.buttonA,
                         InputBindings.BUTTON_CONFIRM_FALLBACK);
+            case InputBindings.REGISTER_SCORE:
+                return isMappedButtonDown(controller,
+                        mapping == null ? ControllerMapping.UNDEFINED : mapping.buttonR1,
+                        InputBindings.BUTTON_REGISTER_SCORE_FALLBACK);
             default:
                 return false;
         }
