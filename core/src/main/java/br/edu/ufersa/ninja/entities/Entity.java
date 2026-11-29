@@ -6,7 +6,7 @@ import com.badlogic.gdx.math.Vector2;
 import br.edu.ufersa.ninja.entities.MyList.MyList;
 import br.edu.ufersa.ninja.entities.collision.HitBox;
 
-public abstract class Entity {
+public abstract class Entity implements GameEntity {
     public HitBox hitbox;
     protected Vector2 previousPos;
     protected Vector2 currentPos; // Posição atual
@@ -41,6 +41,11 @@ public abstract class Entity {
         }
     }
 
+    @Override
+    public void update(MyList<Entity> other, float delta) {
+        update(other);
+    }
+
     // Atualiza posição dele
     public void update(float x, float y) {
         previousPos.set(currentPos);
@@ -54,5 +59,10 @@ public abstract class Entity {
 
     public Vector2 getCurrentPos() {
         return currentPos;
+    }
+
+    @Override
+    public void dispose() {
+        // Entity possui apenas recursos de memória gerenciados pela JVM.
     }
 }

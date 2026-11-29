@@ -4,6 +4,9 @@ import com.badlogic.gdx.math.Rectangle;
 
 import br.edu.ufersa.ninja.entities.Entity;
 import br.edu.ufersa.ninja.entities.MyList.MyList;
+import br.edu.ufersa.ninja.entities.objects.Item;
+import br.edu.ufersa.ninja.entities.objects.Platform;
+import br.edu.ufersa.ninja.entities.objects.Spike;
 
 public class HitBox {
     public Rectangle box;
@@ -26,6 +29,8 @@ public class HitBox {
         for (int i = 0; i < other.size(); i++) {
             Entity entity = other.get(i);
             if (entity != null && entity.hitbox != null
+                    && !(entity instanceof Platform) && !(entity instanceof Spike)
+                    && !(entity instanceof Item)
                     && entity.hitbox.isActive && box.overlaps(entity.hitbox.box)) {
                 return entity;
             }

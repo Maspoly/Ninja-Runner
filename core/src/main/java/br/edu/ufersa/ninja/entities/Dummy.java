@@ -15,6 +15,11 @@ public class Dummy extends Entity {
         this.update(other);
     }
 
+    @Override
+    public void update(MyList<Entity> other, float delta) {
+        update(delta, other);
+    }
+
     public void render(ShapeRenderer shapeRenderer) {
         shapeRenderer.rect(hitbox.box.x, hitbox.box.y, hitbox.box.width, hitbox.box.height);
     }
@@ -42,4 +47,8 @@ public class Dummy extends Entity {
         this.update(hitbox.box.x + dx, hitbox.box.y + dy);
     }
 
+    @Override
+    public void dispose() {
+        // Dummy não possui recursos nativos ou GPU para liberar.
+    }
 }
