@@ -43,7 +43,11 @@ public class TestScreen extends ScreenAdapter {
 
     @Override
     public void render(float delta) {
-        ScreenUtils.clear(0.15f, 0.15f, 0.2f, 1f);
+        ScreenUtils.clear(
+                NinjaPalette.BACKGROUND.r,
+                NinjaPalette.BACKGROUND.g,
+                NinjaPalette.BACKGROUND.b,
+                1f);
 
         player.update(colliders, delta);
         dummy.update(delta, colliders);

@@ -1,6 +1,5 @@
 package br.edu.ufersa.ninja.screens;
 
-//import java.util.ArrayList;
 
 import com.badlogic.gdx.ScreenAdapter;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
@@ -59,7 +58,11 @@ public class PilhaScreen extends ScreenAdapter {
 
     @Override
     public void render(float delta) {
-        ScreenUtils.clear(0.15f, 0.15f, 0.2f, 1f);
+        ScreenUtils.clear(
+                NinjaPalette.BACKGROUND.r,
+                NinjaPalette.BACKGROUND.g,
+                NinjaPalette.BACKGROUND.b,
+                1f);
 
         player.update(colliders, delta);
         for(int i = 0; i < colliders.size(); i++) {

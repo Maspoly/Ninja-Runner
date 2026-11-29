@@ -1,8 +1,5 @@
 package br.edu.ufersa.ninja.entities.objects;
 
-import com.badlogic.gdx.graphics.Texture;
-import com.badlogic.gdx.graphics.g2d.Animation;
-import com.badlogic.gdx.graphics.g2d.Animation.PlayMode;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
@@ -10,26 +7,15 @@ import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import br.edu.ufersa.ninja.entities.Entity;
 import br.edu.ufersa.ninja.entities.Player;
 import br.edu.ufersa.ninja.entities.MyList.MyList;
+import br.edu.ufersa.ninja.world.ChunkToTile;
 
 public class Sword extends Entity {
-    private float stateTime;
-    private Texture idleSheet;
-    private Animation<TextureRegion> idleAnimation;
+    private static final int SWORD_TILE_FIRST = 43;
+    private static final int SWORD_TILE_SECOND = 44;
+    private static final float TILE_SIZE = 16f;
 
     public Sword(float x, float y, float width, float height) {
         super(x, y, 32, 5);
-
-        this.idleSheet = new Texture("player/player_idle-Sheet.png");
-
-        TextureRegion[][] frames = TextureRegion.split(
-                this.idleSheet,
-                this.idleSheet.getWidth() / 4,
-                this.idleSheet.getHeight());
-
-        this.idleAnimation = new Animation<>(0.14F, frames[0]);
-        this.idleAnimation.setPlayMode(PlayMode.LOOP);
-        this.stateTime = 0.0F;
-
         hitbox.isActive = false;
     }
 
@@ -39,8 +25,13 @@ public class Sword extends Entity {
     }
 
     public void render(SpriteBatch batch) {
-        TextureRegion currentFrame = idleAnimation.getKeyFrame(stateTime);
-        batch.draw(currentFrame, (int) (currentPos.x - hitbox.box.width / 2), (int) currentPos.y - 3);
+        TextureRegion firstHalf = ChunkToTile.getTile(SWORD_TILE_FIRST);
+        TextureRegion secondHalf = ChunkToTile.getTile(SWORD_TILE_SECOND);
+        float swordX = Math.round(hitbox.box.x);
+        float swordY = Math.round(hitbox.box.y + (hitbox.box.height - TILE_SIZE) * 0.5f);
+        batch.draw(firstHalf, swordX, swordY, firstHalf.getRegionWidth(), firstHalf.getRegionHeight());
+        batch.draw(secondHalf, swordX + TILE_SIZE, swordY,
+                secondHalf.getRegionWidth(), secondHalf.getRegionHeight());
     }
 
     @Override
@@ -58,8 +49,6 @@ public class Sword extends Entity {
             return;
         }
 
-        stateTime += delta;
-
         float offsetX = 32f;
         float offsetY = 8f;
 
@@ -74,9 +63,6 @@ public class Sword extends Entity {
 
     @Override
     public void dispose() {
-        if (idleSheet != null) {
-            idleSheet.dispose();
-            idleSheet = null;
-        }
+        // Sword uses shared tileset regions owned by ChunkToTile.
     }
 }

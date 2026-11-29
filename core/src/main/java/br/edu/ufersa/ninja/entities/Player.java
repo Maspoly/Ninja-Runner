@@ -1,8 +1,6 @@
 
 package br.edu.ufersa.ninja.entities;
 
-import com.badlogic.gdx.Gdx;
-import com.badlogic.gdx.Input;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.Animation;
 import com.badlogic.gdx.graphics.g2d.Animation.PlayMode;
@@ -11,6 +9,10 @@ import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.graphics.Color;
 
+import br.edu.ufersa.ninja.audio.AudioManager;
+import br.edu.ufersa.ninja.input.ControllerVibration;
+import br.edu.ufersa.ninja.input.GameInput;
+import br.edu.ufersa.ninja.input.InputBindings;
 import br.edu.ufersa.ninja.entities.MyList.MyList;
 import br.edu.ufersa.ninja.entities.objects.Heart;
 import br.edu.ufersa.ninja.entities.objects.Item;
@@ -24,6 +26,8 @@ import br.edu.ufersa.ninja.entities.objects.Sword;
 
 public class Player extends Entity {
     private static final float PLATFORM_SUPPORT_TOLERANCE = 1f;
+    private float minHorizontalPosition = Float.NEGATIVE_INFINITY;
+    private float maxHorizontalPosition = Float.POSITIVE_INFINITY;
 
     private MyList<Heart> hearts;
     private float speed = 100.0F;
@@ -98,6 +102,17 @@ public class Player extends Entity {
         this.stateTime = 0.0F;
     }
 
+    public void setHorizontalBounds(float left, float right) {
+        minHorizontalPosition = left;
+        maxHorizontalPosition = right - hitbox.box.width;
+        update(currentPos.x, currentPos.y);
+    }
+
+    @Override
+    public void update(float x, float y) {
+        super.update(Math.max(minHorizontalPosition, Math.min(maxHorizontalPosition, x)), y);
+    }
+
     // Atualiza o jogador.
     @Override
     public void update(MyList<Entity> other, float delta) {
@@ -146,20 +161,17 @@ public class Player extends Entity {
 
         float inputDx = 0f;
         if (!cutscene) {
-            if (Gdx.input.isKeyPressed(Input.Keys.LEFT)
-                    || Gdx.input.isKeyPressed(Input.Keys.A)) {
+            if (GameInput.isDown(InputBindings.MOVE_LEFT)) {
                 inputDx -= (this.speed * delta);
             }
 
-            if (Gdx.input.isKeyPressed(Input.Keys.RIGHT)
-                    || Gdx.input.isKeyPressed(Input.Keys.D)) {
+            if (GameInput.isDown(InputBindings.MOVE_RIGHT)) {
                 inputDx += (this.speed * delta);
                 facingDirection = 1;
-            } else if (Gdx.input.isKeyPressed(Input.Keys.LEFT)
-                    || Gdx.input.isKeyPressed(Input.Keys.A)) {
+            } else if (GameInput.isDown(InputBindings.MOVE_LEFT)) {
                 facingDirection = -1;
             }
-            boolean xPressed = Gdx.input.isKeyPressed(Input.Keys.X);
+            boolean xPressed = GameInput.isDown(InputBindings.USE_ITEM);
             if (xPressed && !xWasPressed) {
                 activateTopBagItem();
             }
@@ -173,11 +185,13 @@ public class Player extends Entity {
         dx = dashActiveThisFrame ? 0f : inputDx;
 
         if (!cutscene) {
-            if (Gdx.input.isKeyPressed(Input.Keys.Z)) {
+            if (GameInput.isDown(InputBindings.SLASH)) {
                 if (swordTime <= 0.0f) {
                     swordTime = 2.0f; // Define o tempo de duração da espada
                     System.out.println("Sword activated!");
                     other.add(new Sword(currentPos.x + 20, currentPos.y, 32, 16));
+                    AudioManager.playEffect(AudioManager.Effect.SLASH);
+                    ControllerVibration.request(ControllerVibration.Event.SLASH);
                     // adicionar a aparição da espada na tela
                 }
 
@@ -203,7 +217,7 @@ public class Player extends Entity {
         velocityY = Math.max(velocityY + GRAVITY * delta, -MAX_FALL_SPEED);
 
         // Verifica o acionamento do pulo.
-        boolean spacePressed = Gdx.input.isKeyPressed(Input.Keys.SPACE);
+        boolean spacePressed = GameInput.isDown(InputBindings.JUMP);
 
         if (onGround) {
             invulnerableAirJumpUsed = false;
@@ -214,12 +228,14 @@ public class Player extends Entity {
                 jumpTime = 0;
                 jumping = true;
                 onGround = false;
+                AudioManager.playEffect(AudioManager.Effect.JUMP);
             } else if (isInvulnerable() && !invulnerableAirJumpUsed) {
                 velocityY = JUMP_SPEED;
                 jumpTime = 0;
                 jumping = true;
                 onGround = false;
                 invulnerableAirJumpUsed = true;
+                AudioManager.playEffect(AudioManager.Effect.JUMP);
             }
         }
 
@@ -477,6 +493,8 @@ public class Player extends Entity {
             return;
         }
         this.lives = this.lives - 1;
+        AudioManager.playEffect(AudioManager.Effect.PLAYER_HURT);
+        ControllerVibration.request(ControllerVibration.Event.DAMAGE);
         Heart.updateHearts(this.hearts, this.lives);
         if (damageListener != null) {
             damageListener.run();
@@ -513,6 +531,7 @@ public class Player extends Entity {
                         && hitbox.box.overlaps(coin.hitbox.box)
                         && coin.collect()) {
                     addCoins();
+                    AudioManager.playEffect(AudioManager.Effect.COIN);
                 }
             }
         }
@@ -535,6 +554,7 @@ public class Player extends Entity {
                     && hitbox.box.overlaps(item.hitbox.box)
                     && item.markCollected()) {
                 Item replacedItem = bag.add(item);
+                AudioManager.playEffect(AudioManager.Effect.ITEM_PICKUP);
                 if (replacedItem != null) {
                     replacedItem.dispose();
                 }
@@ -544,7 +564,12 @@ public class Player extends Entity {
 
     private void updateAbilityTimers(float delta) {
         float elapsed = Math.max(0f, delta);
+        float previousShieldTime = shieldTimeRemaining;
         shieldTimeRemaining = Math.max(0f, shieldTimeRemaining - elapsed);
+        if (previousShieldTime > 0f && shieldTimeRemaining <= 0f) {
+            AudioManager.playEffect(AudioManager.Effect.SHIELD_BREAK);
+            ControllerVibration.request(ControllerVibration.Event.SHIELD_BREAK);
+        }
         dashInvulnerabilityRemaining = Math.max(0f, dashInvulnerabilityRemaining - elapsed);
         postJutsuInvulnerabilityTimer = Math.max(0f, postJutsuInvulnerabilityTimer - elapsed);
         float armorTimeRemaining = Math.max(shieldTimeRemaining, postJutsuInvulnerabilityTimer);
@@ -570,10 +595,16 @@ public class Player extends Entity {
 
         Item item = bag.remove();
         if (item instanceof Heart) {
-            heal(1);
+            if (heal(1)) {
+                AudioManager.playEffect(AudioManager.Effect.HEAL);
+                ControllerVibration.request(ControllerVibration.Event.HEAL);
+            }
         } else if (item instanceof Shield) {
             activateShield(5f);
+            AudioManager.playEffect(AudioManager.Effect.SHIELD_ON);
         } else if (item instanceof Jutsu) {
+            AudioManager.playEffect(AudioManager.Effect.JUTSU);
+            ControllerVibration.request(ControllerVibration.Event.JUTSU);
             dashTimeRemaining = DASH_DURATION;
             dashInvulnerabilityRemaining = DASH_DURATION;
             postJutsuInvulnerabilityTimer = 0f;

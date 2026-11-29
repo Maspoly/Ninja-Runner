@@ -1,6 +1,7 @@
 package br.edu.ufersa.ninja.world;
 
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.g2d.TextureRegion;
 
 import br.edu.ufersa.ninja.entities.Entity;
 import br.edu.ufersa.ninja.entities.MyList.MyList;
@@ -293,7 +294,17 @@ public class Mapper {
             item.updateTilePosition(offsetX, worldY);
             visualY = item.advanceFloat(delta);
         }
-        batch.draw(ChunkToTile.getTile(tile), offsetX, visualY);
+        drawCollectibleTile(batch, tile, offsetX, visualY);
+    }
+
+    private void drawCollectibleTile(SpriteBatch batch, int tile, float x, float y) {
+        TextureRegion region = ChunkToTile.getTile(tile);
+        batch.draw(
+                region,
+                Math.round(x),
+                Math.round(y),
+                region.getRegionWidth(),
+                region.getRegionHeight());
     }
 
     private boolean isMapItem(int element) {
@@ -439,7 +450,14 @@ public class Mapper {
             coin.updateTilePosition(offsetX + 2f, coinY + 2f);
             coin.advanceAnimation(delta);
         }
-        batch.draw(ChunkToTile.getTile(coin == null ? 35 : coin.getCurrentTileIndex()), offsetX, coinY);
+        TextureRegion coinRegion = ChunkToTile.getTile(
+                coin == null ? 35 : coin.getCurrentTileIndex());
+        batch.draw(
+                coinRegion,
+                Math.round(offsetX),
+                Math.round(coinY),
+                coinRegion.getRegionWidth(),
+                coinRegion.getRegionHeight());
     }
 
     private int getSpikeTile(int coordinateKey) {

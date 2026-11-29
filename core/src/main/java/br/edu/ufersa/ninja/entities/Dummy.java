@@ -1,9 +1,9 @@
 package br.edu.ufersa.ninja.entities;
-import com.badlogic.gdx.Gdx;
-import com.badlogic.gdx.Input;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 
 import br.edu.ufersa.ninja.entities.MyList.MyList;
+import br.edu.ufersa.ninja.input.GameInput;
+import br.edu.ufersa.ninja.input.InputBindings;
 
 public class Dummy extends Entity {
     public Dummy(float x, float y, float width, float height) {
@@ -28,19 +28,19 @@ public class Dummy extends Entity {
         float dx = 0;
         float dy = 0;
 
-        if (Gdx.input.isKeyPressed(Input.Keys.RIGHT)) {
+        if (GameInput.isDown(InputBindings.MOVE_RIGHT)) {
             dx += 100 * delta;
         }
 
-        if (Gdx.input.isKeyPressed(Input.Keys.LEFT)) {
+        if (GameInput.isDown(InputBindings.MOVE_LEFT)) {
             dx -= 100 * delta;
         }
 
-        if (Gdx.input.isKeyPressed(Input.Keys.UP)) {
+        if (GameInput.isDown(InputBindings.MENU_UP)) {
             dy += 100 * delta;
         }
 
-        if (Gdx.input.isKeyPressed(Input.Keys.DOWN)) {
+        if (GameInput.isDown(InputBindings.MENU_DOWN)) {
             dy -= 100 * delta;
         }
 

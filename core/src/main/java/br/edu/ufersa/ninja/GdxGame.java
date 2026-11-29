@@ -4,12 +4,30 @@ import com.badlogic.gdx.Game;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Screen;
 
+import br.edu.ufersa.ninja.audio.AudioManager;
+import br.edu.ufersa.ninja.input.ControllerVibration;
+import br.edu.ufersa.ninja.input.GameInput;
 import br.edu.ufersa.ninja.screens.MenuScreen;
 
 public class GdxGame extends Game {
     @Override
     public void create() {
+        GameInput.initialize();
+        AudioManager.initialize();
         setScreen(new MenuScreen(this));
+    }
+
+    @Override
+    public void render() {
+        GameInput.update();
+        super.render();
+        ControllerVibration.flush();
+    }
+
+    @Override
+    public void dispose() {
+        super.dispose();
+        AudioManager.dispose();
     }
 
     @Override

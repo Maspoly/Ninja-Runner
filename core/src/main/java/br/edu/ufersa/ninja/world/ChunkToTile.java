@@ -2,10 +2,18 @@ package br.edu.ufersa.ninja.world;
 
 import com.badlogic.gdx.ApplicationAdapter;
 import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.graphics.Texture.TextureFilter;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 
 public class ChunkToTile extends ApplicationAdapter {
-    private static TextureRegion[][] tileSet = TextureRegion.split(new Texture("assets/tile/tileset.png"), 16, 16);
+    private static final Texture tileTexture = createTileTexture();
+    private static final TextureRegion[][] tileSet = TextureRegion.split(tileTexture, 16, 16);
+
+    private static Texture createTileTexture() {
+        Texture texture = new Texture("assets/tile/tileset.png");
+        texture.setFilter(TextureFilter.Nearest, TextureFilter.Nearest);
+        return texture;
+    }
 
     private ChunkToTile() {
         // Construtor privado para evitar instâncias
@@ -20,12 +28,6 @@ public class ChunkToTile extends ApplicationAdapter {
 
     @Override
     public void dispose() {
-        for (TextureRegion[] row : tileSet) {
-            for (TextureRegion tile : row) {
-                if (tile.getTexture() != null) {
-                    tile.getTexture().dispose();
-                }
-            }
-        }
+        tileTexture.dispose();
     }
 }
