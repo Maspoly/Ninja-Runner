@@ -15,27 +15,22 @@ public class Shield extends Item {
     private static final float DEFAULT_SHIELD_DURATION = 5.0f;
 
     private float shieldDuration;
-    private boolean isCollected = false;
     private float stateTime;
     private Texture idleSheet;
     private Animation<TextureRegion> idleAnimation;
 
     public Shield() {
         this(0, 0, 16, 16, DEFAULT_SHIELD_DURATION);
-        isCollected = false;
 
     }
 
     public Shield(float x, float y, float width, float height) {
         this(x, y, width, height, DEFAULT_SHIELD_DURATION);
-        isCollected = false;
     }
 
     public Shield(float x, float y, float width, float height, float shieldDuration) {
         super(x, y, width, height);
         this.shieldDuration = Math.max(0, shieldDuration);
-        isCollected = false;
-
         this.idleSheet = new Texture("player/player_idle-Sheet.png");
 
         TextureRegion[][] frames = TextureRegion.split(
@@ -59,7 +54,7 @@ public class Shield extends Item {
         }
 
         player.activateShield(shieldDuration);
-        hitbox.isActive = false;
+        markCollected();
         return true;
     }
 
@@ -67,34 +62,10 @@ public class Shield extends Item {
         return shieldDuration;
     }
 
-    /// Adicionar a Item
-    public void addBag(Item object, Player player){
-        Entity dummy = verifyPlayer(player, object);
-        if (dummy != null) {
-            player.bag.add(object);
-
-            System.out.println(player.bag.peek().getClass().getSimpleName() + " adicionado à bolsa do jogador.");
-
-            isCollected = true;
-
-        }
-    }
-
+    @Override
     public void update(MyList<Entity> other, float delta) {
-        Player player = null;
-        for (int i = 0; i < other.size(); i++) {
-            Entity entity = other.get(i);
-            if (entity instanceof Player) {
-                player = (Player) entity;
-            }
-        }
-
-
-        this.stateTime += delta;
-
-        if (!isCollected) {
-            Shield object = new Shield();
-            addBag(object, player);
+        if (delta > 0f) {
+            stateTime += delta;
         }
     }
 
@@ -109,5 +80,13 @@ public class Shield extends Item {
     public void render(ShapeRenderer shapeRenderer) {
             shapeRenderer.rect(hitbox.box.x, hitbox.box.y, hitbox.box.width, hitbox.box.height);
 
+    }
+
+    @Override
+    public void dispose() {
+        if (idleSheet != null) {
+            idleSheet.dispose();
+            idleSheet = null;
+        }
     }
 }

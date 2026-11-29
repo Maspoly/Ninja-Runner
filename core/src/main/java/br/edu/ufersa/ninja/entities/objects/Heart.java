@@ -6,7 +6,7 @@ import br.edu.ufersa.ninja.entities.Entity;
 import br.edu.ufersa.ninja.entities.Player;
 import br.edu.ufersa.ninja.entities.MyList.MyList;
 
-public class Heart extends Entity {
+public class Heart extends Item {
 
     private static final int MAX_LIVES = 3;
 
@@ -20,12 +20,13 @@ public class Heart extends Entity {
         }
 
         if (player.heal(1)) {
-            hitbox.isActive = false;
+            markCollected();
             return true;
         }
         return false;
     }
 
+    @Override
     public void update(MyList<Entity> other, float delta) {
 
         for (int i = 0; i < other.size(); i++) {
@@ -64,5 +65,10 @@ public class Heart extends Entity {
                 index++;
             }
         }
+    }
+
+    @Override
+    public void dispose() {
+        // Heart não possui recursos nativos ou GPU para liberar.
     }
 }

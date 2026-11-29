@@ -1,85 +1,82 @@
 package br.edu.ufersa.ninja.entities.objects;
 
-import com.badlogic.gdx.graphics.Texture;
-import com.badlogic.gdx.graphics.g2d.Animation;
-import com.badlogic.gdx.graphics.g2d.Animation.PlayMode;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
-import com.badlogic.gdx.graphics.g2d.TextureRegion;
-import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 
-import br.edu.ufersa.ninja.entities.Entity;
-import br.edu.ufersa.ninja.entities.Player;
+import br.edu.ufersa.ninja.world.ChunkToTile;
 
 public class Coin extends Item {
-
-    int Coins = 0;
-    private float delta = 0.016f; // Valor padrão de delta (aproximadamente 60 FPS)
-    private boolean isCollected = false;
-    private float stateTime;
-    private Texture idleSheet;
-    private Animation<TextureRegion> idleAnimation;
-    private boolean isCoinCollectedByPlayer = false;
+    private static final float FRAME_DURATION = 0.12f;
+    private boolean collected;
+    private float animationTimer;
+    private int animationFrame;
+    private float spawnWorldX;
+    private float spawnWorldY;
+    private boolean hasSpawnPosition;
 
     public Coin(float x, float y, float width, float height) {
         super(x, y, width, height);
-
-        this.idleSheet = new Texture("player/player_idle-Sheet.png");
-
-        this.isCoinCollectedByPlayer = false;
-        TextureRegion[][] frames = TextureRegion.split(
-                this.idleSheet,
-                this.idleSheet.getWidth() / 4,
-                this.idleSheet.getHeight());
-
-        this.idleAnimation = new Animation<>(0.14F, frames[0]);
-        this.idleAnimation.setPlayMode(PlayMode.LOOP);
-        this.stateTime = 0.0F;
+        hitbox.setisActive(true);
     }
 
-    /// Adicionar a Item
-    public void addBag(Item object, Player player) {
-        Entity dummy = verifyPlayer(player, object);
-        if (dummy != null) {
-            player.bag.add(object);
+    public boolean collect() {
+        if (collected) {
+            return false;
+        }
+        collected = true;
+        hitbox.setisActive(false);
+        return true;
+    }
 
-            System.out.println(player.bag.peek().getClass().getSimpleName() + " adicionado à bolsa do jogador.");
+    public boolean isCollected() {
+        return collected;
+    }
 
-            isCollected = true;
-
+    public void advanceAnimation(float delta) {
+        animationTimer += Math.max(0f, delta);
+        int elapsedFrames = (int) (animationTimer / FRAME_DURATION);
+        if (elapsedFrames > 0) {
+            animationFrame = (animationFrame + elapsedFrames) % 4;
+            animationTimer -= elapsedFrames * FRAME_DURATION;
         }
     }
 
-    public void update(Player player) {
-        this.stateTime += delta;
-
-        if (!isCollected) {
-            Shield object = new Shield();
-            addBag(object, player);
-        }
-        ;
-
-        addCoins(player); // Adiciona 1 moeda ao jogador
+    public int getCurrentTileIndex() {
+        return 35 + animationFrame;
     }
 
-    // Desenha a animação do jogador.
+    public void setSpawnPosition(float worldX, float worldY) {
+        spawnWorldX = worldX;
+        spawnWorldY = worldY;
+        hasSpawnPosition = true;
+    }
+
+    public boolean hasSpawnPosition(float worldX, float worldY) {
+        return hasSpawnPosition
+                && Math.abs(spawnWorldX - worldX) < 1f
+                && Math.abs(spawnWorldY - worldY) < 1f;
+    }
+
+    public float getSpawnWorldX() {
+        return spawnWorldX;
+    }
+
+    public float getSpawnWorldY() {
+        return spawnWorldY;
+    }
+
+    public void updateTilePosition(float x, float y) {
+        update(x, y);
+        hitbox.box.set(x, y, hitbox.box.width, hitbox.box.height);
+    }
+
     public void render(SpriteBatch batch) {
-        TextureRegion currentFrame = idleAnimation.getKeyFrame(stateTime);
-        batch.draw(currentFrame, (int) (currentPos.x - hitbox.box.width / 2), (int) currentPos.y - 3);
-    }
-
-    public void render(ShapeRenderer shapeRenderer) {
-        shapeRenderer.rect(hitbox.box.x, hitbox.box.y, hitbox.box.width, hitbox.box.height);
-
-    }
-
-    public void addCoins(Player player) {
-        if (isCoinCollectedByPlayer == false) {
-            if (hitbox.box.overlaps(player.hitbox.box)) {
-                player.addCoins();
-                isCollected = true;
-                System.out.println("Player collected a coin! Total coins: " + player.coinsCollected);
-                isCoinCollectedByPlayer = true;
-            }
+        if (!collected) {
+            batch.draw(ChunkToTile.getTile(getCurrentTileIndex()), currentPos.x, currentPos.y);
         }
+    }
+
+    @Override
+    public void dispose() {
+        // Coin usa tiles compartilhados e não possui recursos próprios para liberar.
     }
 }

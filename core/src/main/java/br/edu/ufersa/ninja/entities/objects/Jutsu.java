@@ -14,7 +14,6 @@ import br.edu.ufersa.ninja.entities.MyList.MyList;
 public class Jutsu extends Item {
     private static final float DEFAULT_SPEED = 250.0f;
 
-    private boolean isCollected = false;
     private float stateTime;
     private Texture idleSheet;
     private Animation<TextureRegion> idleAnimation;
@@ -24,13 +23,16 @@ public class Jutsu extends Item {
 
     public Jutsu(float x, float y, float width, float height) {
         super(x, y, width, height);
+        initializeAnimation();
     }
 
     public Jutsu(float x, float y, float width, float height, int direction, Entity owner) {
         this(x, y, width, height);
         setDirection(direction);
         this.owner = owner;
+    }
 
+    private void initializeAnimation() {
         this.idleSheet = new Texture("player/player_idle-Sheet.png");
 
         TextureRegion[][] frames = TextureRegion.split(
@@ -45,38 +47,13 @@ public class Jutsu extends Item {
 
     public Jutsu() {
         this(0, 0, 16, 16, 1, null);
-        this.idleSheet = new Texture("player/player_idle-Sheet.png");
-
-        TextureRegion[][] frames = TextureRegion.split(
-                this.idleSheet,
-                this.idleSheet.getWidth() / 4,
-                this.idleSheet.getHeight());
-
-        this.idleAnimation = new Animation<>(0.14F, frames[0]);
-        this.idleAnimation.setPlayMode(PlayMode.LOOP);
-        this.stateTime = 0.0F;
     }
 
     /** Atualiza o projétil e verifica alvos sem aplicar colisão física. */
-    public void update( MyList<Entity> other,float delta) {
-        
-        Player player = null;
-        for (int i = 0; i < other.size(); i++) {
-            Entity entity = other.get(i);
-            if (entity instanceof Player) {
-                player = (Player) entity;
-            }
-        }
-    
-        
-        this.stateTime += delta;
-
-        if (!isCollected) {
-            Jutsu object = new Jutsu();
-            addBag(object, player);
-        }
-
-        if (!hitbox.isActive || delta <= 0) {
+    @Override
+    public void update(MyList<Entity> other, float delta) {
+        stateTime += Math.max(0f, delta);
+        if (owner == null || !hitbox.isActive || delta <= 0f) {
             return;
         }
 
@@ -136,19 +113,6 @@ public class Jutsu extends Item {
         this.speed = Math.max(0, speed);
     }
 
-    /// Adicionar a Item
-    public void addBag(Item object, Player player) {
-        Entity dummy = verifyPlayer(player, object);
-        if (dummy != null) {
-            player.bag.add(object);
-
-            System.out.println(player.bag.peek().getClass().getSimpleName() + " adicionado à bolsa do jogador.");
-
-            isCollected = true;
-
-        }
-    }
-
     // Desenha a animação do jogador.
     public void render(SpriteBatch batch) {
         TextureRegion currentFrame = idleAnimation.getKeyFrame(stateTime);
@@ -157,5 +121,13 @@ public class Jutsu extends Item {
 
     public void render(ShapeRenderer shapeRenderer) {
         shapeRenderer.rect(hitbox.box.x, hitbox.box.y, hitbox.box.width, hitbox.box.height);
+    }
+
+    @Override
+    public void dispose() {
+        if (idleSheet != null) {
+            idleSheet.dispose();
+            idleSheet = null;
+        }
     }
 }
