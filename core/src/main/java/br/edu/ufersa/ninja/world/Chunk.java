@@ -1,9 +1,7 @@
 package br.edu.ufersa.ninja.world;
 
-import java.util.EnumMap;
-
 public class Chunk {
-    EnumMap<ChunkElement, Integer> count;
+    private final int[] count;
     int[][] chunk;
     int width;
     int height;
@@ -13,10 +11,7 @@ public class Chunk {
         this.width = width;
         this.height = height;
         this.chunk = new int[height][width];
-        this.count = new EnumMap<>(ChunkElement.class);
-        for (ChunkElement element : ChunkElement.values()) {
-            count.put(element, 0);
-        }
+        this.count = new int[ChunkElement.values().length];
         this.section = 0;
     }
 
@@ -33,6 +28,10 @@ public class Chunk {
     }
 
     public void incrementCount(ChunkElement element) {
-        count.put(element, count.get(element) + 1);
+        count[element.ordinal()]++;
+    }
+
+    public int getCount(ChunkElement element) {
+        return count[element.ordinal()];
     }
 }

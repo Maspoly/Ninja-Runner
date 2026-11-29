@@ -5,10 +5,12 @@ import java.io.IOException;
 
 public class WorldGenerator {
     private static final int INITIAL_GROUND_CHUNKS = 3;
+    private static final int ITEM_CHUNK_COOLDOWN = 2;
 
     private int chunkWidth;
     private int chunkHeight;
     private int generatedCount;
+    private int chunksSinceSpecialItem;
     private ChunkNode first;
     private ChunkNode last;
 
@@ -16,6 +18,7 @@ public class WorldGenerator {
         this.chunkWidth = chunkWidth;
         this.chunkHeight = chunkHeight;
         this.generatedCount = 0;
+        this.chunksSinceSpecialItem = ITEM_CHUNK_COOLDOWN;
         this.first = null;
         this.last = null;
     }
@@ -27,16 +30,29 @@ public class WorldGenerator {
             chunk = createGroundChunk();
         } else {
             Chunk baseChunk = (last != null) ? last.getChunk() : createGroundChunk();
-            ChunkGenerator generator = new ChunkGenerator(chunkWidth, chunkHeight, baseChunk);
+            boolean allowSpecialItemSpawn = chunksSinceSpecialItem >= ITEM_CHUNK_COOLDOWN;
+            ChunkGenerator generator = new ChunkGenerator(
+                    chunkWidth, chunkHeight, baseChunk, allowSpecialItemSpawn);
             for (int i = 0; i < chunkWidth; i++) {
                 generator.generateColumn();
             }
             chunk = generator.getChunk();
+            if (hasSpecialItem(chunk)) {
+                chunksSinceSpecialItem = 0;
+            } else {
+                chunksSinceSpecialItem++;
+            }
         }
 
         addChunk(chunk);
         generatedCount++;
         saveDebugFile();
+    }
+
+    private boolean hasSpecialItem(Chunk chunk) {
+        return chunk.getCount(ChunkElement.SHIELD) > 0
+                || chunk.getCount(ChunkElement.HEART) > 0
+                || chunk.getCount(ChunkElement.JUTSU) > 0;
     }
 
     private Chunk createGroundChunk() {
